@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Driving Theory Test</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/alpinejs/3.13.0/cdn.min.js" defer></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .glass-effect { backdrop-filter: blur(10px); background: rgba(255, 255, 255, 0.1); }
+        .question-enter { animation: slideInRight 0.5s ease-out; }
+        .question-exit { animation: slideOutLeft 0.5s ease-out; }
+        @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes slideOutLeft { from { transform: translateX(0); opacity: 1; } to { transform: translateX(-100%); opacity: 0; } }
+        .pulse-glow { animation: pulse-glow 2s infinite; }
+        @keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.3); } 50% { box-shadow: 0 0 30px rgba(59, 130, 246, 0.6); } }
+        .option-hover { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .option-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1); }
+        .progress-bar { transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+    </style>
+</head>
+<body class="min-h-screen gradient-bg">
+    <div class="min-h-screen flex items-center justify-center p-4" x-data="examApp()">
+        <!-- Main Container -->
+        <div class="w-full max-w-4xl">
+            <!-- Header -->
+            <div class="text-center mb-8">
+                <h1 class="text-4xl font-bold text-white mb-2 drop-shadow-lg">
+                    <i class="fas fa-car mr-3"></i>Driving Theory Test
+                </h1>
+                <p class="text-xl text-white/90">Test your knowledge with our interactive exam</p>
+            </div>
+
+            <!-- Progress Bar -->
+            <div x-show="!showResults" class="mb-8">
+                <div class="bg-white/20 rounded-full h-3 overflow-hidden backdrop-blur-sm">
+                    <div class="progress-bar bg-gradient-to-r from-green-400 to-blue-500 h-full rounded-full" 
+                         :style="`width: ${(currentQuestion / totalQuestions) * 100}%`"></div>
+                </div>
+                <div class="flex justify-between mt-2 text-white/90 text-sm">
+                    <span>Question <span x-text="currentQuestion"></span> of <span x-text="totalQuestions"></span></span>
+                    <span x-text="`${Math.round((currentQuestion / totalQuestions) * 100)}% Complete`"></span>
+                </div>
+            </div>
+
+            <!-- Question Card -->
+            <div x-show="!showResults" class="glass-effect rounded-2xl p-8 border border-white/20 shadow-2xl">
+                <template x-for="(question, index) in questions" :key="index">
+                    <div x-show="currentQuestion === index + 1" class="question-enter">
+                        <!-- Question Number Badge -->
+                        <div class="flex items-center mb-6">
+                            <div class="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-4 py-2 rounded-full font-semibold shadow-lg">
+                                <i class="fas fa-question-circle mr-2"></i>
+                                Question <span x-text="index + 1"></span>
+                            </div>
+                        </div>
+
+                        <!-- Question Text -->
+                        <h2 class="text-2xl font-semibold text-white mb-8 leading-relaxed" x-text="question.text"></h2>
+
+                        <!-- Options -->
+                        <div class="space-y-4">
+                            <template x-for="(option, optionIndex) in question.options" :key="optionIndex">
+                                <button 
+                                    class="option-hover w-full p-4 bg-white/10 hover:bg-white/20 rounded-xl border border-white/20 text-left text-white transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                    :class="{
+                                        'bg-green-500/30 border-green-400 ring-2 ring-green-400': selectedAnswers[index] === optionIndex && selectedAnswers[index] === question.correct,
+                                        'bg-red-500/30 border-red-400 ring-2 ring-red-400': selectedAnswers[index] === optionIndex && selectedAnswers[index] !== question.correct && showAnswer[index],
+                                        'bg-green-500/20 border-green-400': showAnswer[index] && optionIndex === question.correct && selectedAnswers[index] !== question.correct
+                                    }"
+                                    @click="selectAnswer(index, optionIndex)"
+                                    :disabled="selectedAnswers[index] !== undefined">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-lg" x-text="option"></span>
+                                        <div class="flex items-center space-x-2">
+                                            <span x-show="selectedAnswers[index] === optionIndex && selectedAnswers[index] === question.correct" class="text-green-300">
+                                                <i class="fas fa-check-circle text-xl"></i>
+                                            </span>
+                                            <span x-show="selectedAnswers[index] === optionIndex && selectedAnswers[index] !== question.correct && showAnswer[index]" class="text-red-300">
+                                                <i class="fas fa-times-circle text-xl"></i>
+                                            </span>
+                                            <span x-show="showAnswer[index] && optionIndex === question.correct && selectedAnswers[index] !== question.correct" class="text-green-300">
+                                                <i class="fas fa-check-circle text-xl"></i>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </button>
+                            </template>
+                        </div>
+
+                        <!-- Navigation Buttons -->
+                        <div class="flex justify-between mt-8">
+                            <button 
+                                x-show="currentQuestion > 1"
+                                @click="previousQuestion()"
+                                class="flex items-center px-6 py-3 bg-white/20 hover:bg-white/30 text-white rounded-lg transition-all duration-300 backdrop-blur-sm">
+                                <i class="fas fa-arrow-left mr-2"></i>
+                                Previous
+                            </button>
+                            <div></div>
+                            <button 
+                                x-show="selectedAnswers[index] !== undefined && currentQuestion < totalQuestions"
+                                @click="nextQuestion()"
+                                class="flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-lg transition-all duration-300 shadow-lg pulse-glow">
+                                Next
+                                <i class="fas fa-arrow-right ml-2"></i>
+                            </button>
+                            <button 
+                                x-show="selectedAnswers[index] !== undefined && currentQuestion === totalQuestions"
+                                @click="finishExam()"
+                                class="flex items-center px-6 py-3 bg-gradient-to-r from-green-600 to-teal-600 hover:from-green-700 hover:to-teal-700 text-white rounded-lg transition-all duration-300 shadow-lg pulse-glow">
+                                <i class="fas fa-flag-checkered mr-2"></i>
+                                Finish Exam
+                            </button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Results Screen -->
+            <div x-show="showResults" class="glass-effect rounded-2xl p-8 border border-white/20 shadow-2xl" x-transition>
+                <div class="text-center">
+                    <!-- Results Header -->
+                    <div class="mb-8">
+                        <div class="text-6xl mb-4" x-text="score >= 8 ? '🎉' : score >= 6 ? '😊' : '😔'"></div>
+                        <h2 class="text-4xl font-bold text-white mb-2">Exam Complete!</h2>
+                        <div class="text-2xl text-white/90 mb-4">
+                            Your Score: <span class="font-bold text-yellow-300" x-text="score"></span>/<span x-text="totalQuestions"></span>
+                        </div>
+                        <div class="text-xl" :class="score >= 8 ? 'text-green-300' : score >= 6 ? 'text-yellow-300' : 'text-red-300'">
+                            <span x-text="score >= 8 ? 'Excellent! You passed with flying colors!' : score >= 6 ? 'Good job! You passed the test.' : 'Keep studying and try again.'"></span>
+                        </div>
+                    </div>
+
+                    <!-- Score Visualization -->
+                    <div class="mb-8">
+                        <div class="w-32 h-32 mx-auto relative">
+                            <svg class="w-32 h-32 transform -rotate-90" viewBox="0 0 120 120">
+                                <circle cx="60" cy="60" r="50" stroke="rgba(255,255,255,0.2)" stroke-width="8" fill="none"/>
+                                <circle cx="60" cy="60" r="50" :stroke="score >= 8 ? '#10b981' : score >= 6 ? '#f59e0b' : '#ef4444'" 
+                                        stroke-width="8" fill="none" stroke-linecap="round" 
+                                        :stroke-dasharray="`${(score/totalQuestions) * 314} 314`" 
+                                        class="transition-all duration-1000 ease-out"/>
+                            </svg>
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <span class="text-2xl font-bold text-white" x-text="`${Math.round((score/totalQuestions) * 100)}%`"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="space-y-4">
+                        <button 
+                            @click="reviewAnswers()"
+                            class="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-lg transition-all duration-300 shadow-lg">
+                            <i class="fas fa-eye mr-2"></i>
+                            Review Answers
+                        </button>
+                        <button 
+                            @click="restartExam()"
+                            class="w-full px-6 py-3 bg-white/20 hover:bg-white/30 text-white rounded-lg transition-all duration-300 backdrop-blur-sm">
+                            <i class="fas fa-redo mr-2"></i>
+                            Take Test Again
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Review Mode -->
+            <div x-show="reviewMode" class="glass-effect rounded-2xl p-8 border border-white/20 shadow-2xl mt-8" x-transition>
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-2xl font-bold text-white">
+                        <i class="fas fa-clipboard-list mr-2"></i>
+                        Answer Review
+                    </h3>
+                    <button 
+                        @click="reviewMode = false"
+                        class="px-4 py-2 bg-white/20 hover:bg-white/30 text-white rounded-lg transition-all duration-300">
+                        <i class="fas fa-times mr-1"></i>
+                        Close
+                    </button>
+                </div>
+                
+                <div class="space-y-6">
+                    <template x-for="(question, index) in questions" :key="index">
+                        <div class="bg-white/10 rounded-lg p-4 border border-white/20">
+                            <div class="flex items-start space-x-3">
+                                <div class="flex-shrink-0 mt-1">
+                                    <span x-show="selectedAnswers[index] === question.correct" class="text-green-400 text-xl">
+                                        <i class="fas fa-check-circle"></i>
+                                    </span>
+                                    <span x-show="selectedAnswers[index] !== question.correct" class="text-red-400 text-xl">
+                                        <i class="fas fa-times-circle"></i>
+                                    </span>
+                                </div>
+                                <div class="flex-1">
+                                    <h4 class="text-white font-semibold mb-2" x-text="`Question ${index + 1}: ${question.text}`"></h4>
+                                    <p class="text-green-300 mb-1">
+                                        <strong>Correct Answer:</strong> <span x-text="question.options[question.correct]"></span>
+                                    </p>
+                                    <p class="text-white/80" x-show="selectedAnswers[index] !== question.correct">
+                                        <strong>Your Answer:</strong> <span x-text="question.options[selectedAnswers[index]]"></span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function examApp() {
+            return {
+                currentQuestion: 1,
+                totalQuestions: 11,
+                selectedAnswers: {},
+                showAnswer: {},
+                showResults: false,
+                reviewMode: false,
+                score: 0,
+                questions: [
+                    {
+                        text: "What is the prescribed alcohol limit for driving?",
+                        options: ["One beer", "Two beers or 35 microgrammes of alcohol", "Three beers", "No alcohol allowed"],
+                        correct: 1
+                    },
+                    {
+                        text: "For a first-time drunk driving offence, what is the penalty?",
+                        options: ["License suspension for 6 months", "Fine of $7,500", "Prison sentence", "Warning only"],
+                        correct: 1
+                    },
+                    {
+                        text: "What is the minimum age requirement to drive a motor lorry or hire car?",
+                        options: ["16 years", "17 years", "18 years", "21 years"],
+                        correct: 2
+                    },
+                    {
+                        text: "When a traffic light shows amber, what should a driver do?",
+                        options: ["Speed up to clear the intersection", "Stop unless too close to stop safely", "Proceed normally", "Honk horn and continue"],
+                        correct: 1
+                    },
+                    {
+                        text: "What does a continuous yellow line on the left of your direction of travel indicate?",
+                        options: ["Overtaking is allowed", "No overtaking or stopping allowed", "Parking is permitted", "Two-way traffic ahead"],
+                        correct: 1
+                    },
+                    {
+                        text: "When driving in fog, you should:",
+                        options: ["Use high beam lights", "Use low beam lights", "Turn off all lights", "Use hazard lights only"],
+                        correct: 1
+                    },
+                    {
+                        text: "What is the correct hand position on the steering wheel?",
+                        options: ["9 and 3 o'clock", "10 and 2 o'clock", "8 and 4 o'clock", "12 o'clock only"],
+                        correct: 1
+                    },
+                    {
+                        text: "What should you do if a driver behind you has high beams on?",
+                        options: ["Speed up to get away", "Brake suddenly to warn them", "Adjust your mirror and slow down", "Turn your high beams on"],
+                        correct: 2
+                    },
+                    {
+                        text: "What causes hydroplaning?",
+                        options: ["Driving too slowly in rain", "Tires losing contact with road surface due to water", "Hot weather conditions", "Overinflated tires"],
+                        correct: 1
+                    },
+                    {
+                        text: "What is the speed limit for a learner driver?",
+                        options: ["30 km/h", "40 km/h", "50 km/h", "60 km/h"],
+                        correct: 1
+                    },
+                    {
+                        text: "What is the speed limit for a motor tractor?",
+                        options: ["24 km/h", "30 km/h", "40 km/h", "50 km/h"],
+                        correct: 0
+                    }
+                ],
+
+                selectAnswer(questionIndex, optionIndex) {
+                    if (this.selectedAnswers[questionIndex] !== undefined) return;
+                    
+                    this.selectedAnswers[questionIndex] = optionIndex;
+                    this.showAnswer[questionIndex] = true;
+                    
+                    // Auto-advance after 2 seconds if correct, or allow manual navigation if incorrect
+                    setTimeout(() => {
+                        if (optionIndex === this.questions[questionIndex].correct && this.currentQuestion < this.totalQuestions) {
+                            this.nextQuestion();
+                        }
+                    }, 1500);
+                },
+
+                nextQuestion() {
+                    if (this.currentQuestion < this.totalQuestions) {
+                        this.currentQuestion++;
+                    }
+                },
+
+                previousQuestion() {
+                    if (this.currentQuestion > 1) {
+                        this.currentQuestion--;
+                    }
+                },
+
+                finishExam() {
+                    this.calculateScore();
+                    this.showResults = true;
+                },
+
+                calculateScore() {
+                    this.score = 0;
+                    this.questions.forEach((question, index) => {
+                        if (this.selectedAnswers[index] === question.correct) {
+                            this.score++;
+                        }
+                    });
+                },
+
+                reviewAnswers() {
+                    this.reviewMode = true;
+                },
+
+                restartExam() {
+                    this.currentQuestion = 1;
+                    this.selectedAnswers = {};
+                    this.showAnswer = {};
+                    this.showResults = false;
+                    this.reviewMode = false;
+                    this.score = 0;
+                }
+            }
+        }
+    </script>
+</body>
+</html>
